@@ -40,6 +40,8 @@ const SITE = {
   es: { k: 'Portafolio', lede: 'Este sitio.', body: 'React y Vite, con componentes de React Bits, desplegado en Vercel. La UI, los textos y el código son míos, y esta vista de grafo también.' },
 };
 const RECORD = { en: 'Record', es: 'Logros' };
+const NOW = { en: 'Now', es: 'Ahora' };
+const CONTACT = { en: 'Contact', es: 'Contacto' };
 
 export function buildGraph() {
   const nodes = [];
@@ -49,6 +51,8 @@ export function buildGraph() {
   add({ id: 'me', type: 'me', cat: 'me', label: { en: 'fer', es: 'fer' } });
   ALL.en.forEach((g, gi) => add({ id: CAT_IDS[gi], type: 'cat', cat: CAT_IDS[gi], label: { en: g.name, es: ALL.es[gi].name } }));
   add({ id: 'record', type: 'cat', cat: 'record', label: RECORD });
+  add({ id: 'now', type: 'cat', cat: 'now', label: NOW });
+  add({ id: 'contact', type: 'cat', cat: 'contact', label: CONTACT });
 
   ALL.en.forEach((g, gi) => {
     const cid = CAT_IDS[gi];
@@ -66,12 +70,16 @@ export function buildGraph() {
   add({ id: 'wro-eu', type: 'win', cat: 'record', label: { en: `${T.en.r1} · WRO Europe`, es: `${T.es.r1} · WRO Europa` } });
   add({ id: 'wro-pa', type: 'win', cat: 'record', label: { en: `${T.en.r2} · WRO Panamá`, es: `${T.es.r2} · WRO Panamá` } });
 
+  const leaf = (id, cat, en, es = en) => add({ id, type: 'item', cat, label: { en, es } });
+  leaf('now-nyrasview', 'now', 'nyrasview'); leaf('now-firearch', 'now', 'FireArch');
+  leaf('c-email', 'contact', LINKS.email); leaf('c-instagram', 'contact', '@utmpx'); leaf('c-github', 'contact', 'GitHub · nyrasdev');
+
   const links = [];
   const link = (a, b, kind = 'tree') => {
     if (!byId[a] || !byId[b]) { console.warn('graph: missing node', a, b); return; }
     links.push({ source: byId[a], target: byId[b], kind });
   };
-  [...CAT_IDS, 'record'].forEach(c => link('me', c));
+  [...CAT_IDS, 'record', 'now', 'contact'].forEach(c => link('me', c));
   nodes.forEach(n => { if (n.type === 'item' || n.type === 'project' || n.type === 'win') link(n.cat, n.id); });
 
   const rel = (a, bs) => bs.forEach(b => link(a, b, 'rel'));
@@ -81,6 +89,7 @@ export function buildGraph() {
   rel('firearch', ['arch-linux', 'linux']);
   rel('lfs', ['linux-from-scratch', 'gcc', 'binutils', 'glibc', 'gnu-make', 'grub', 'assembly', 'linux']);
   rel('site', ['react', 'vite', 'react-bits', 'vercel', 'github', 'ui-ux-design']);
+  rel('now-nyrasview', ['nyrasview']); rel('now-firearch', ['firearch']);
   rel('nix', ['nixos']); rel('gnu', ['linux']); rel('linux', ['unix']); rel('bash', ['shell']); rel('html', ['css']);
 
   // start collapsed: only fer and the groups are visible; tapping a group opens it
@@ -124,6 +133,16 @@ export function getDetail(node, lang, graph) {
       return { ...d, kicker: `${t.p1w} · ${t.p1d}`, title: `${t.r1} · ${t.p1}` };
     case 'wro-pa':
       return { ...d, kicker: t.p2d, title: `${t.r2} · ${t.p2}` };
+    case 'c-email':
+      return { ...d, kicker: CONTACT[lang], title: 'Email', paras: [lang === 'en' ? 'The best way to reach me.' : 'La mejor forma de escribirme.'], link: { href: `mailto:${LINKS.email}`, label: LINKS.email } };
+    case 'c-instagram':
+      return { ...d, kicker: CONTACT[lang], title: 'Instagram', paras: [lang === 'en' ? 'Or send me a DM.' : 'O escríbeme por mensaje directo.'], link: { href: LINKS.instagram, label: 'instagram.com/utmpx ↗' } };
+    case 'c-github':
+      return { ...d, kicker: CONTACT[lang], title: 'GitHub', paras: [lang === 'en' ? 'My code and open-source projects.' : 'Mi código y proyectos de código abierto.'], link: { href: LINKS.github, label: 'github.com/nyrasdev ↗' } };
+    case 'now-nyrasview':
+      return { ...d, kicker: NOW[lang], title: 'nyrasview', lede: lang === 'en' ? 'Working on it right now.' : 'Trabajando en esto ahora mismo.', paras: [t.nvLede] };
+    case 'now-firearch':
+      return { ...d, kicker: NOW[lang], title: 'FireArch', lede: lang === 'en' ? 'Working on it right now.' : 'Trabajando en esto ahora mismo.', paras: [t.faT] };
     default: {
       const desc = DESC[node.id];
       return { ...d, kicker: node.type === 'cat' ? GROUP[lang] : catLabel(node.cat), paras: desc ? [desc[lang]] : [] };
@@ -133,4 +152,4 @@ export function getDetail(node, lang, graph) {
 
 const GROUP = { en: 'Group', es: 'Grupo' };
 const ME_KICKER = { en: 'Graph view', es: 'Vista de grafo' };
-export const CAT_LIST = [...CAT_IDS, 'record'];
+export const CAT_LIST = [...CAT_IDS, 'record', 'now', 'contact'];
