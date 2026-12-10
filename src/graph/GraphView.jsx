@@ -66,7 +66,12 @@ export default function GraphView() {
       .force('charge', forceManyBody().strength(n => (n.type === 'me' ? -800 : n.type === 'cat' ? -460 : n.type === 'project' ? -340 : -150)))
       .force('center', forceCenter(0, 0))
       .force('collide', forceCollide(n => n.r + (n.type === 'item' ? 15 : 12)))
-      .force('x', forceX(0).strength(0.025)).force('y', forceY(0).strength(0.025));
+      .force('x', forceX(0).strength(0.025)).force('y', forceY(0).strength(0.025))
+      .force('hover', () => {
+        const id = L.hover; if (!id || reduced()) return;
+        const f = graph.byId[id]; if (!f || f.hide) return;
+        for (const nid of graph.adj[id]) { const n = graph.byId[nid]; if (n.hide || n.fx != null) continue; n.vx += (f.x - n.x) * 0.012; n.vy += (f.y - n.y) * 0.012; }
+      });
     L.sim = sim;
 
     let raf = 0;
@@ -111,7 +116,22 @@ export default function GraphView() {
         L.cam = { k: a.from.k + (a.to.k - a.from.k) * e, x: a.from.x + (tx - a.from.x) * e, y: a.from.y + (ty - a.from.y) * e };
         if (p >= 1) L.anim = null; else schedule();
       }
+      if (stepScales()) schedule();
       draw();
+    }
+
+    // hovered node grows, its neighbours grow a little (eased every frame)
+    function stepScales() {
+      const fid = L.hover || L.sel; const nb = fid ? graph.adj[fid] : null; let moving = false;
+      for (const n of nodes) {
+        const target = !fid ? 1 : n.id === fid ? 1.75 : nb.has(n.id) ? 1.3 : 1;
+        const cur = n.s ?? 1;
+        if (reduced()) { n.s = target; continue; }
+        const nx = cur + (target - cur) * 0.2;
+        n.s = Math.abs(nx - target) < 0.004 ? target : nx;
+        if (n.s !== target) moving = true;
+      }
+      return moving;
     }
 
     function draw() {
@@ -145,14 +165,15 @@ export default function GraphView() {
         const on = lit(n.id);
         const isFocus = n.id === focusId; const isSel = n.id === L.sel;
         ctx.globalAlpha = on ? 1 : 0.12;
-        ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 6.2832);
+        const rr = n.r * (n.s ?? 1);
+        ctx.beginPath(); ctx.arc(n.x, n.y, rr, 0, 6.2832);
         if (n.type === 'cat') { ctx.fillStyle = C.bg; ctx.fill(); ctx.strokeStyle = C.soft; ctx.lineWidth = 2; ctx.stroke(); }
         else {
           ctx.fillStyle = n.type === 'me' ? C.fg : n.type === 'project' ? '#e6e6e6' : n.type === 'win' ? '#a3a3a3' : isFocus || (focusSet && on) ? '#bdbdbd' : '#6f6f6f';
           if (isSel) { ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18; }
           ctx.fill(); ctx.shadowBlur = 0;
         }
-        if (isSel || isFocus) { ctx.beginPath(); ctx.arc(n.x, n.y, n.r + 5, 0, 6.2832); ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.globalAlpha = on ? 0.9 : 0.12; ctx.stroke(); }
+        if (isSel || isFocus) { ctx.beginPath(); ctx.arc(n.x, n.y, rr + 5, 0, 6.2832); ctx.strokeStyle = C.fg; ctx.lineWidth = 1.5; ctx.globalAlpha = on ? 0.9 : 0.12; ctx.stroke(); }
         const always = n.type !== 'item';
         const show = always || (focusSet && focusSet.has(n.id)) || (match && match.has(n.id)) || labelFade > 0;
         if (show && on) draws.push([n, always || (focusSet && focusSet.has(n.id)) || (match && match.has(n.id)) ? 1 : labelFade]);
@@ -163,9 +184,9 @@ export default function GraphView() {
       const taken = [];
       for (const [n, a] of draws) {
         const base = n.type === 'me' ? 16 : n.type === 'cat' ? 12.5 : n.type === 'project' ? 13.5 : 11;
-        const fs = base / clamp(k, 0.75, 1.5);
+        const fs = (base / clamp(k, 0.75, 1.5)) * (1 + ((n.s ?? 1) - 1) * 0.35);
         ctx.font = `${n.type === 'item' ? 400 : 500} ${fs}px 'IBM Plex Mono', ui-monospace, monospace`;
-        const label = n.label[L.lang]; const ty = n.y + n.r + 4 / Math.min(k, 1.2);
+        const label = n.label[L.lang]; const ty = n.y + n.r * (n.s ?? 1) + 4 / Math.min(k, 1.2);
         const w = ctx.measureText(label).width; const pinned = n.id === focusId || (focusSet && focusSet.has(n.id)) || (match && match.has(n.id));
         const box = [n.x - w / 2 - 2, ty - 1, n.x + w / 2 + 2, ty + fs + 1];
         if (n.type === 'item' && !pinned && taken.some(t => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1])) continue;
@@ -183,7 +204,7 @@ export default function GraphView() {
       const w = toWorld(sx, sy); let best = null; let bd = Infinity;
       for (const n of nodes) {
         if (n.hide) continue;
-        const d = Math.hypot(n.x - w.x, n.y - w.y); const lim = n.r + 7 / L.cam.k;
+        const d = Math.hypot(n.x - w.x, n.y - w.y); const lim = n.r * (n.s ?? 1) + 7 / L.cam.k;
         if (d < lim && d < bd) { best = n; bd = d; }
       }
       return best;
@@ -206,7 +227,7 @@ export default function GraphView() {
       if (!ptrs.has(e.pointerId)) { // hover (mouse)
         const n = e.pointerType === 'mouse' ? hit(p.x, p.y) : null; const id = n ? n.id : null;
         canvas.style.cursor = n ? 'pointer' : 'grab';
-        if (id !== L.hover) { L.hover = id; schedule(); }
+        if (id !== L.hover) { L.hover = id; if (!reduced()) sim.alpha(Math.max(sim.alpha(), 0.18)).restart(); schedule(); }
         return;
       }
       const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, p);
@@ -227,7 +248,7 @@ export default function GraphView() {
       drag = null; pan = null; start = null;
       if (e.pointerType !== 'mouse') { L.hover = null; schedule(); }
     };
-    const onLeave = () => { if (L.hover) { L.hover = null; schedule(); } };
+    const onLeave = () => { if (L.hover) { L.hover = null; if (!reduced()) sim.alpha(Math.max(sim.alpha(), 0.12)).restart(); schedule(); } };
     const onWheel = e => { e.preventDefault(); const p = rel(e); zoomAt(p.x, p.y, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0014))); };
     canvas.addEventListener('pointerdown', onDown); canvas.addEventListener('pointermove', onMove);
     canvas.addEventListener('pointerup', onUp); canvas.addEventListener('pointercancel', onUp);
