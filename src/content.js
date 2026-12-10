@@ -2,7 +2,7 @@
 export const ME = { handle: 'fer', age: 16, place: 'Panamá' };
 
 export const LINKS = {
-  instagram: 'https://instagram.com/nyyras',
+  instagram: 'https://instagram.com/utmpx',
   github: 'https://github.com/nyrasdev',
   inapparency: 'https://github.com/nyrasdev/inapparency',
   nyrasview: 'https://github.com/nyrasdev/nyrasview',

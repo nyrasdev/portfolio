@@ -119,7 +119,7 @@ export function getDetail(node, lang, graph) {
     case 'lfs':
       return { ...d, kicker: t.lfsK, paras: [t.lfsT] };
     case 'site':
-      return { ...d, kicker: SITE[lang].k, lede: SITE[lang].lede, paras: [SITE[lang].body], link: { href: '/', label: 'nyras.dev ↗' } };
+      return { ...d, kicker: SITE[lang].k, lede: SITE[lang].lede, paras: [SITE[lang].body], link: { href: '/?site', label: 'nyras.dev ↗' } };
     case 'wro-eu':
       return { ...d, kicker: `${t.p1w} · ${t.p1d}`, title: `${t.r1} · ${t.p1}` };
     case 'wro-pa':

@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%230b0d12%27/%3E%3Ctext x=%276%27 y=%2722%27 font-family=%27monospace%27 font-size=%2716%27 fill=%27%237d9bff%27%3E%3E_%3C/text%3E%3C/svg%3E">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // phones open the graph view by default; "?site" (the graph's "main site" link) keeps the classic page
+      try {
+        if (window.matchMedia('(max-width: 760px)').matches && !/[?&]site\b/.test(location.search)) {
+          location.replace('/graph/' + location.hash);
+        }
+      } catch (e) {}
+    </script>
     <title>fer · nyras.dev</title>
     <meta name="description" content="fer — software &amp; UI/UX engineer: robotics, embedded systems and software. Builder of BALBOITA (WRO).">
     <meta property="og:title" content="fer · nyras.dev">

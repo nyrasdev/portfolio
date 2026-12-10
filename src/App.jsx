@@ -269,7 +269,7 @@ export default function App() {
           </div>
           <Section id="contact" path="contact" className="contact-sec">
             <p className="big-mail"><span className="sel">{LINKS.email}</span></p>
-            <p className="muted">{t.dm} <a href={LINKS.instagram} target="_blank" rel="noreferrer">@nyyras</a> {t.onIg}</p>
+            <p className="muted">{t.dm} <a href={LINKS.instagram} target="_blank" rel="noreferrer">@utmpx</a> {t.onIg}</p>
           </Section>
         </div>
         <footer><span>nyras.dev</span><span>© 2026 {ME.handle}</span></footer>

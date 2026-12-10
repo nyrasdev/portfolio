@@ -328,7 +328,7 @@ export default function GraphView() {
   return (
     <div className={`gv${node ? ' has-panel' : ''}`}>
       <header className="gv-bar">
-        <a className="gv-back" href="/">{ui.back}</a>
+        <a className="gv-back" href="/?site">{ui.back}</a>
         <span className="gv-title">{ui.title}</span>
         <input className="gv-search" type="search" value={query} placeholder={ui.search} aria-label={ui.search}
           onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') firstMatch(); }} />
