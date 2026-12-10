@@ -204,7 +204,7 @@ export default function GraphView() {
       const w = toWorld(sx, sy); let best = null; let bd = Infinity;
       for (const n of nodes) {
         if (n.hide) continue;
-        const d = Math.hypot(n.x - w.x, n.y - w.y); const lim = n.r * (n.s ?? 1) + 7 / L.cam.k;
+        const d = Math.hypot(n.x - w.x, n.y - w.y); const lim = n.r * (n.s ?? 1) + 26 / L.cam.k;
         if (d < lim && d < bd) { best = n; bd = d; }
       }
       return best;
@@ -225,7 +225,12 @@ export default function GraphView() {
     const onMove = e => {
       const p = rel(e);
       if (!ptrs.has(e.pointerId)) { // hover (mouse)
-        const n = e.pointerType === 'mouse' ? hit(p.x, p.y) : null; const id = n ? n.id : null;
+        let n = e.pointerType === 'mouse' ? hit(p.x, p.y) : null;
+        const cur = L.hover && graph.byId[L.hover]; // stay on the current node a bit longer so it doesn't flicker
+        if (cur && !cur.hide && (!n || n.id === cur.id || Math.hypot(cur.x - toWorld(p.x, p.y).x, cur.y - toWorld(p.x, p.y).y) < cur.r * (cur.s ?? 1) + 46 / L.cam.k) && e.pointerType === 'mouse') {
+          const w = toWorld(p.x, p.y); if (Math.hypot(cur.x - w.x, cur.y - w.y) < cur.r * (cur.s ?? 1) + 46 / L.cam.k) n = cur;
+        }
+        const id = n ? n.id : null;
         canvas.style.cursor = n ? 'pointer' : 'grab';
         if (id !== L.hover) { L.hover = id; if (!reduced()) sim.alpha(Math.max(sim.alpha(), 0.18)).restart(); schedule(); }
         return;
