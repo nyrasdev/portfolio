@@ -83,6 +83,9 @@ export function buildGraph() {
   rel('site', ['react', 'vite', 'react-bits', 'vercel', 'github', 'ui-ux-design']);
   rel('nix', ['nixos']); rel('gnu', ['linux']); rel('linux', ['unix']); rel('bash', ['shell']); rel('html', ['css']);
 
+  // start collapsed: only fer and the groups are visible; tapping a group opens it
+  nodes.forEach(n => { n.hide = n.type === 'item' || n.type === 'project' || n.type === 'win'; });
+
   const adj = {};
   nodes.forEach(n => { adj[n.id] = new Set(); });
   links.forEach(l => { adj[l.source.id].add(l.target.id); adj[l.target.id].add(l.source.id); });

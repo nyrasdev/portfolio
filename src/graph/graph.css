@@ -33,7 +33,9 @@ a { color: var(--soft); text-underline-offset: 3px; }
 .gv-legend { position: absolute; z-index: 4; top: 3.4rem; left: max(1rem, env(safe-area-inset-left)); right: 1rem; display: flex; flex-wrap: wrap; gap: 0.35rem; pointer-events: none; }
 .gv-legend button { pointer-events: auto; font-family: var(--mono); font-size: 0.72rem; background: rgba(20, 20, 20, 0.85); border: 1px solid var(--line); color: var(--soft); padding: 0.2rem 0.6rem; cursor: pointer; }
 .gv-legend button:hover { border-color: var(--fg); }
-.gv-legend button.off { color: var(--muted); text-decoration: line-through; opacity: 0.6; }
+.gv-legend button.off { color: var(--muted); }
+.gv-legend button:not(.off):not(.all) { border-color: var(--fg); color: var(--fg); }
+.gv-legend button.all { border-style: dashed; color: var(--muted); }
 
 .gv-hint, .gv-count { position: absolute; z-index: 3; margin: 0; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); pointer-events: none; left: max(1rem, env(safe-area-inset-left)); }
 .gv-hint { bottom: 2.2rem; }

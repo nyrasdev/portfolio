@@ -3,8 +3,8 @@ import { forceSimulation, forceLink, forceManyBody, forceCenter, forceCollide, f
 import { buildGraph, getDetail, CAT_LIST } from './data';
 
 const UI = {
-  en: { back: '← main site', title: 'fer / graph', search: 'Search nodes', hint: 'Drag nodes · scroll to zoom · click a node for details', nodes: 'nodes', links: 'links', close: 'Close panel', linked: 'Linked projects', related: 'Connected to', filters: 'Filter groups', toggle: 'ES', toggleLabel: 'Ver en español', canvas: 'Interactive graph of fer\'s projects, languages, systems and tools. A full list of nodes follows for keyboard and screen reader users.' },
-  es: { back: '← sitio principal', title: 'fer / grafo', search: 'Buscar nodos', hint: 'Arrastra nodos · scroll para zoom · clic en un nodo para ver el detalle', nodes: 'nodos', links: 'enlaces', close: 'Cerrar panel', linked: 'Proyectos enlazados', related: 'Conectado con', filters: 'Filtrar grupos', toggle: 'EN', toggleLabel: 'View in English', canvas: 'Grafo interactivo de los proyectos, lenguajes, sistemas y herramientas de fer. Más abajo hay una lista completa de nodos para teclado y lectores de pantalla.' },
+  en: { back: '← main site', title: 'fer / graph', search: 'Search nodes', hint: 'Tap a group to open it · drag nodes · scroll to zoom', nodes: 'nodes', links: 'links', close: 'Close panel', linked: 'Linked projects', related: 'Connected to', filters: 'Open or close groups', openAll: 'Open all', closeAll: 'Close all', toggle: 'ES', toggleLabel: 'Ver en español', canvas: 'Interactive graph of fer\'s projects, languages, systems and tools. A full list of nodes follows for keyboard and screen reader users.' },
+  es: { back: '← sitio principal', title: 'fer / grafo', search: 'Buscar nodos', hint: 'Toca un grupo para abrirlo · arrastra nodos · scroll para zoom', nodes: 'nodos', links: 'enlaces', close: 'Cerrar panel', linked: 'Proyectos enlazados', related: 'Conectado con', filters: 'Abrir o cerrar grupos', openAll: 'Abrir todo', closeAll: 'Cerrar todo', toggle: 'EN', toggleLabel: 'View in English', canvas: 'Grafo interactivo de los proyectos, lenguajes, sistemas y herramientas de fer. Más abajo hay una lista completa de nodos para teclado y lectores de pantalla.' },
 };
 
 const C = { bg: '#0a0a0a', fg: '#f2f2f2', mute: '#8c8c8c', line: '#6b6b6b', soft: '#d4d4d4' };
@@ -20,13 +20,14 @@ export default function GraphView() {
   });
   const [sel, setSel] = useState(null);
   const [query, setQuery] = useState('');
-  const [hidden, setHidden] = useState(() => new Set());
+  const [expanded, setExpanded] = useState(() => new Set());
+  const prevExpanded = useRef(new Set());
   const ui = UI[lang];
 
   const canvasRef = useRef(null);
   const panelRef = useRef(null);
   // everything the draw loop reads lives in a ref so React renders never restart the simulation
-  const live = useRef({ sel: null, hover: null, query: '', lang, hidden, cam: { x: 0, y: 0, k: 1 }, anim: null, size: { W: 0, H: 0, dpr: 1 }, sim: null, schedule: () => {}, flyTo: () => {} });
+  const live = useRef({ sel: null, hover: null, query: '', lang, cam: { x: 0, y: 0, k: 1 }, anim: null, size: { W: 0, H: 0, dpr: 1 }, sim: null, schedule: () => {}, flyTo: () => {}, fit: null, fitTimer: 0 });
 
   useEffect(() => { document.documentElement.lang = lang; try { localStorage.setItem('lang', lang); } catch {} live.current.lang = lang; live.current.schedule(); }, [lang]);
   useEffect(() => { live.current.query = query.trim().toLowerCase(); live.current.schedule(); }, [query]);
@@ -35,20 +36,48 @@ export default function GraphView() {
     if (sel) { L.flyTo(sel); panelRef.current?.focus({ preventScroll: true }); }
   }, [sel]);
   useEffect(() => {
-    const L = live.current; L.hidden = hidden;
-    graph.nodes.forEach(n => { n.hide = n.id !== 'me' && hidden.has(n.cat); });
+    const L = live.current;
+    const added = [...expanded].filter(c => !prevExpanded.current.has(c));
+    prevExpanded.current = expanded;
+    graph.nodes.forEach(n => { n.hide = (n.type === 'item' || n.type === 'project' || n.type === 'win') && !expanded.has(n.cat); });
+    // newly opened children appear out of their group node
+    added.forEach(c => {
+      const hub = graph.byId[c]; let i = 0;
+      graph.nodes.filter(n => n.cat === c && n.type !== 'cat').forEach(n => {
+        const a = (i++) * 2.399963 + Math.random(); n.x = hub.x + Math.cos(a) * 26; n.y = hub.y + Math.sin(a) * 26; n.vx = 0; n.vy = 0; n.s = 0.05;
+      });
+    });
     if (L.sel && graph.byId[L.sel].hide) setSel(null);
     if (L.sim) {
-      const vis = graph.nodes.filter(n => !n.hide);
-      L.sim.nodes(vis);
+      L.sim.nodes(graph.nodes.filter(n => !n.hide));
       L.sim.force('link').links(graph.links.filter(l => !l.source.hide && !l.target.hide));
-      L.sim.alpha(0.5).restart();
+      L.sim.alpha(0.7).restart();
+      if (reduced()) { L.sim.stop(); L.sim.tick(250); }
     }
     L.schedule();
-  }, [hidden, graph]);
+    clearTimeout(L.fitTimer);
+    if (L.sim) L.fitTimer = setTimeout(() => { if (!live.current.sel && live.current.fit) live.current.fit(); }, 1100);
+    return () => clearTimeout(L.fitTimer);
+  }, [expanded, graph]);
 
-  const select = useCallback(id => setSel(id), []);
-  const toggleCat = id => setHidden(h => { const n = new Set(h); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const reveal = useCallback(cat => setExpanded(e => (e.has(cat) ? e : new Set(e).add(cat))), []);
+  const select = useCallback(id => { const n = graph.byId[id]; if (n && n.type !== 'me') reveal(n.cat); setSel(id); }, [graph, reveal]);
+  const toggleCat = id => setExpanded(e => { const n = new Set(e); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const openAll = () => setExpanded(new Set(CAT_LIST));
+  const closeAll = () => { setExpanded(new Set()); setSel(s => (s && graph.byId[s].type !== 'item' && graph.byId[s].type !== 'project' && graph.byId[s].type !== 'win' ? s : null)); };
+  // tapping a group opens / closes it
+  const onNodeRef = useRef();
+  onNodeRef.current = id => {
+    const n = graph.byId[id];
+    if (n.type === 'cat') { if (expanded.has(id)) { toggleCat(id); setSel(null); } else { toggleCat(id); setSel(id); } }
+    else setSel(id);
+  };
+  // typing in the search opens the groups that contain matches
+  useEffect(() => {
+    const q = query.trim().toLowerCase(); if (q.length < 2) return;
+    const cats = graph.nodes.filter(n => n.type !== 'me' && n.type !== 'cat' && n.label[lang].toLowerCase().includes(q)).map(n => n.cat);
+    if (cats.length) setExpanded(e => (cats.every(c => e.has(c)) ? e : new Set([...e, ...cats])));
+  }, [query, lang, graph]);
 
   // ---------- simulation, drawing and input ----------
   useEffect(() => {
@@ -60,9 +89,9 @@ export default function GraphView() {
       const a = i * 2.399963; const r = 20 + 6 * Math.sqrt(i) * 4;
       n.x = Math.cos(a) * r; n.y = Math.sin(a) * r;
     });
-    const sim = forceSimulation(nodes)
+    const sim = forceSimulation(nodes.filter(n => !n.hide))
       .alphaDecay(0.025).velocityDecay(0.38)
-      .force('link', forceLink(graph.links).distance(l => (l.kind === 'rel' ? 120 : l.source.type === 'me' ? 160 : 78)).strength(l => (l.kind === 'rel' ? 0.07 : 0.55)))
+      .force('link', forceLink(graph.links.filter(l => !l.source.hide && !l.target.hide)).distance(l => (l.kind === 'rel' ? 120 : l.source.type === 'me' ? 160 : 78)).strength(l => (l.kind === 'rel' ? 0.07 : 0.55)))
       .force('charge', forceManyBody().strength(n => (n.type === 'me' ? -800 : n.type === 'cat' ? -460 : n.type === 'project' ? -340 : -150)))
       .force('center', forceCenter(0, 0))
       .force('collide', forceCollide(n => n.r + (n.type === 'item' ? 15 : 12)))
@@ -85,7 +114,7 @@ export default function GraphView() {
       const first = L.size.W === 0;
       L.size = { W: r.width, H: r.height, dpr };
       canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr);
-      if (first) { const k = clamp(isMobile() ? r.width / 760 : Math.min(r.width, r.height) / 1000, 0.42, 1); L.cam = { x: r.width / 2, y: r.height / 2 - (isMobile() ? 10 : 0), k }; }
+      if (first) { const k = clamp(isMobile() ? r.width / 520 : Math.min(r.width, r.height) / 760, 0.6, 1.15); L.cam = { x: r.width / 2, y: r.height / 2 - (isMobile() ? 10 : 0), k }; }
       schedule();
     };
     const ro = new ResizeObserver(resize); ro.observe(canvas); resize();
@@ -104,6 +133,18 @@ export default function GraphView() {
       schedule();
     };
 
+    // frame everything that is currently visible (used after groups open or close)
+    L.fit = () => {
+      const vis = nodes.filter(n => !n.hide); if (!vis.length) return;
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      vis.forEach(n => { x0 = Math.min(x0, n.x - n.r - 40); x1 = Math.max(x1, n.x + n.r + 40); y0 = Math.min(y0, n.y - n.r - 20); y1 = Math.max(y1, n.y + n.r + 30); });
+      const { W, H } = L.size; const top = 110, bottom = 60;
+      const k = clamp(Math.min(W / (x1 - x0), (H - top - bottom) / (y1 - y0)), 0.35, 1.15);
+      const to = { k, x: W / 2 - ((x0 + x1) / 2) * k, y: top + (H - top - bottom) / 2 - ((y0 + y1) / 2) * k };
+      if (reduced()) { L.cam = to; schedule(); return; }
+      L.anim = { from: { ...L.cam }, to, t0: performance.now(), dur: 700, id: null }; schedule();
+    };
+
     const neighbours = id => { const s = new Set(graph.adj[id]); s.add(id); return s; };
 
     function frame(now) {
@@ -111,8 +152,8 @@ export default function GraphView() {
       if (L.anim) {
         const a = L.anim; const p = clamp((now - a.t0) / a.dur, 0, 1); const e = 1 - Math.pow(1 - p, 3);
         // follow the node while the simulation is still moving it
-        const n = graph.byId[a.id]; const c = freeCentre();
-        const tx = c.x - n.x * a.to.k, ty = c.y - n.y * a.to.k;
+        const n = a.id && graph.byId[a.id]; const c = freeCentre();
+        const tx = n ? c.x - n.x * a.to.k : a.to.x, ty = n ? c.y - n.y * a.to.k : a.to.y;
         L.cam = { k: a.from.k + (a.to.k - a.from.k) * e, x: a.from.x + (tx - a.from.x) * e, y: a.from.y + (ty - a.from.y) * e };
         if (p >= 1) L.anim = null; else schedule();
       }
@@ -164,7 +205,7 @@ export default function GraphView() {
         if (n.hide) continue;
         const on = lit(n.id);
         const isFocus = n.id === focusId; const isSel = n.id === L.sel;
-        ctx.globalAlpha = on ? 1 : 0.12;
+        ctx.globalAlpha = (on ? 1 : 0.12) * clamp((n.s ?? 1) * 1.4, 0, 1);
         const rr = n.r * (n.s ?? 1);
         ctx.beginPath(); ctx.arc(n.x, n.y, rr, 0, 6.2832);
         if (n.type === 'cat') { ctx.fillStyle = C.bg; ctx.fill(); ctx.strokeStyle = C.soft; ctx.lineWidth = 2; ctx.stroke(); }
@@ -248,7 +289,7 @@ export default function GraphView() {
       ptrs.delete(e.pointerId);
       if (ptrs.size < 2) pinch = null;
       if (ptrs.size > 0) return;
-      if (drag) { const n = drag; n.fx = null; n.fy = null; sim.alphaTarget(0); if (!moved) setSel(n.id); }
+      if (drag) { const n = drag; n.fx = null; n.fy = null; sim.alphaTarget(0); if (!moved) onNodeRef.current(n.id); }
       else if (pan && !moved) setSel(null);
       drag = null; pan = null; start = null;
       if (e.pointerType !== 'mouse') { L.hover = null; schedule(); }
@@ -277,11 +318,12 @@ export default function GraphView() {
   const nbrRest = nbrs.filter(n => n.type !== 'project' && n.type !== 'win');
   const firstMatch = () => {
     const q = query.trim().toLowerCase(); if (!q) return;
-    const ms = graph.nodes.filter(n => !n.hide && n.label[lang].toLowerCase().includes(q))
+    const ms = graph.nodes.filter(n => n.label[lang].toLowerCase().includes(q))
       .sort((a, b) => (b.label[lang].toLowerCase().startsWith(q) - a.label[lang].toLowerCase().startsWith(q)) || a.label[lang].length - b.label[lang].length);
     if (ms[0]) select(ms[0].id);
   };
-  const visible = graph.nodes.filter(n => !n.hide).length;
+  const isHid = n => (n.type === 'item' || n.type === 'project' || n.type === 'win') && !expanded.has(n.cat);
+  const visible = graph.nodes.filter(n => !isHid(n)).length;
 
   return (
     <div className={`gv${node ? ' has-panel' : ''}`}>
@@ -295,15 +337,17 @@ export default function GraphView() {
 
       <div className="gv-legend" role="group" aria-label={ui.filters}>
         {CAT_LIST.map(id => (
-          <button key={id} type="button" className={hidden.has(id) ? 'off' : ''} aria-pressed={!hidden.has(id)} onClick={() => toggleCat(id)}>
+          <button key={id} type="button" className={expanded.has(id) ? '' : 'off'} aria-pressed={expanded.has(id)} onClick={() => { toggleCat(id); if (expanded.has(id) && sel && graph.byId[sel].cat === id) setSel(null); }}>
             {graph.byId[id].label[lang]}
           </button>
         ))}
+        <button type="button" className="all" onClick={openAll}>{ui.openAll}</button>
+        <button type="button" className="all" onClick={closeAll}>{ui.closeAll}</button>
       </div>
 
       <canvas ref={canvasRef} className="gv-canvas" role="img" aria-label={ui.canvas} />
       <p className="gv-hint">{ui.hint}</p>
-      <p className="gv-count">{visible} {ui.nodes} · {graph.links.filter(l => !l.source.hide && !l.target.hide).length} {ui.links}</p>
+      <p className="gv-count">{visible} {ui.nodes} · {graph.links.filter(l => !isHid(l.source) && !isHid(l.target)).length} {ui.links}</p>
 
       <aside ref={panelRef} tabIndex={-1} className={`gv-panel${node ? ' open' : ''}`} aria-hidden={!node} aria-label={detail?.title}>
         {detail && (
