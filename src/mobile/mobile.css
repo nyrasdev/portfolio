@@ -42,7 +42,7 @@ a { color: inherit; }
 .pf-ach:active { background: transparent; color: var(--fg); }
 
 .pf-foot { display: flex; gap: 0.6rem; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
-.pf-foot a { color: var(--muted); text-underline-offset: 3px; padding: 0.4rem 0.2rem; }
+.pf-foot a { color: var(--soft); text-shadow: 0 0 6px var(--bg), 0 0 3px var(--bg); text-underline-offset: 3px; padding: 0.4rem 0.2rem; }
 
 .pf button:focus-visible, .pf a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 

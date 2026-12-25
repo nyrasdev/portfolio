@@ -55,7 +55,7 @@ export default function Profile() {
     try { localStorage.setItem('bg', muted ? 'off' : 'on'); } catch {}
   }, [muted]);
 
-  // cava-style spectrum: bars rise from the bottom edge and hang from the top edge
+  // cava-style spectrum: bars rise from the bottom edge, tall enough to reach the top of the screen
   useEffect(() => {
     const a = audio.current, cv = canvas.current; if (!a || !cv) return;
     const ctx = cv.getContext('2d');
@@ -90,7 +90,7 @@ export default function Profile() {
       const n = W < 600 ? 40 : 84;
       const gap = W < 600 ? 3 : 4;
       const bw = (W - gap * (n - 1)) / n;
-      const maxH = Math.min(H * 0.15, 150);
+      const maxH = H * 0.8;
       if (analyser && playing.current) analyser.getByteFrequencyData(data);
       ctx.clearRect(0, 0, W, H);
       const usable = data ? Math.floor(data.length * 0.62) : 0;
@@ -111,9 +111,6 @@ export default function Profile() {
         const g1 = ctx.createLinearGradient(0, H, 0, H - h);
         g1.addColorStop(0, 'rgba(242,242,242,0.38)'); g1.addColorStop(1, 'rgba(242,242,242,0.04)');
         ctx.fillStyle = g1; ctx.fillRect(x, H - h, bw, h);
-        const g2 = ctx.createLinearGradient(0, 0, 0, h);
-        g2.addColorStop(0, 'rgba(242,242,242,0.38)'); g2.addColorStop(1, 'rgba(242,242,242,0.04)');
-        ctx.fillStyle = g2; ctx.fillRect(x, 0, bw, h);
       }
     };
     raf = requestAnimationFrame(draw);
