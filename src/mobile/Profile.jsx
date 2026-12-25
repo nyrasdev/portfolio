@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
-import { FiVolume2, FiVolumeX } from 'react-icons/fi';
 import { SiRoblox, SiDiscord, SiTelegram, SiInstagram } from 'react-icons/si';
 import { T, LOG } from '../content';
+
+const TRACK = 'ФРУКТОВЫЙ 2.0 · soit pas jaloux';
+
+const Pause = () => (<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" fill="currentColor" /><rect x="14" y="5" width="4" height="14" fill="currentColor" /></svg>);
+const Play = () => (<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>);
 
 const UI = {
   en: { ach: 'See achievements', achTitle: 'Achievements', close: 'Close', copy: 'Tap to copy', copied: 'Copied', regionals: 'Regionals', graph: 'graph', full: 'full site', lang: 'ES', langLabel: 'Ver en español', pfp: 'fer' },
@@ -16,6 +20,9 @@ export default function Profile() {
   const [copied, setCopied] = useState(false);
   const dlg = useRef(null);
   const audio = useRef(null);
+  const canvas = useRef(null);
+  const ac = useRef(null);
+  const playing = useRef(false);
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('bg') === 'off'; } catch { return false; } });
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -48,6 +55,71 @@ export default function Profile() {
     try { localStorage.setItem('bg', muted ? 'off' : 'on'); } catch {}
   }, [muted]);
 
+  // cava-style spectrum: bars rise from the bottom edge and hang from the top edge
+  useEffect(() => {
+    const a = audio.current, cv = canvas.current; if (!a || !cv) return;
+    const ctx = cv.getContext('2d');
+    let raf = 0, analyser = null, data = null;
+    const setup = () => {
+      if (ac.current) return;
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        const c = new AC(); const src = c.createMediaElementSource(a);
+        analyser = c.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.78;
+        src.connect(analyser); analyser.connect(c.destination);
+        data = new Uint8Array(analyser.frequencyBinCount); ac.current = c;
+      } catch {}
+    };
+    const onPlay = () => { setup(); ac.current?.resume?.(); playing.current = true; };
+    const onPause = () => { playing.current = false; };
+    a.addEventListener('play', onPlay); a.addEventListener('pause', onPause);
+    if (!a.paused) onPlay();
+
+    let W = 0, H = 0, dpr = 1;
+    const resize = () => {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize(); window.addEventListener('resize', resize);
+
+    const vals = [];
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const draw = t => {
+      raf = requestAnimationFrame(draw);
+      const n = W < 600 ? 40 : 84;
+      const gap = W < 600 ? 3 : 4;
+      const bw = (W - gap * (n - 1)) / n;
+      const maxH = Math.min(H * 0.15, 150);
+      if (analyser && playing.current) analyser.getByteFrequencyData(data);
+      ctx.clearRect(0, 0, W, H);
+      const usable = data ? Math.floor(data.length * 0.62) : 0;
+      for (let i = 0; i < n; i++) {
+        let target = 0.02;
+        if (data && playing.current) {
+          // log-ish spread so bass gets room but highs still move
+          const lo = Math.floor(Math.pow(i / n, 1.7) * usable), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / n, 1.7) * usable));
+          let m = 0; for (let k = lo; k < hi; k++) m = Math.max(m, data[k]);
+          target = Math.pow(m / 255, 1.35) * (0.85 + (i / n) * 0.5);
+        } else if (!reduce) {
+          target = 0.02 + 0.012 * (1 + Math.sin(t / 900 + i * 0.5));
+        }
+        const prev = vals[i] || 0;
+        vals[i] = target > prev ? prev + (target - prev) * 0.55 : prev + (target - prev) * 0.12;
+        const h = Math.max(2, vals[i] * maxH);
+        const x = i * (bw + gap);
+        const g1 = ctx.createLinearGradient(0, H, 0, H - h);
+        g1.addColorStop(0, 'rgba(242,242,242,0.38)'); g1.addColorStop(1, 'rgba(242,242,242,0.04)');
+        ctx.fillStyle = g1; ctx.fillRect(x, H - h, bw, h);
+        const g2 = ctx.createLinearGradient(0, 0, 0, h);
+        g2.addColorStop(0, 'rgba(242,242,242,0.38)'); g2.addColorStop(1, 'rgba(242,242,242,0.04)');
+        ctx.fillStyle = g2; ctx.fillRect(x, 0, bw, h);
+      }
+    };
+    raf = requestAnimationFrame(draw);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); a.removeEventListener('play', onPlay); a.removeEventListener('pause', onPause); };
+  }, []);
+
   const copyDiscord = async () => {
     try { await navigator.clipboard.writeText('utmpx'); } catch {}
     setCopied(true); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(false), 1800);
@@ -61,9 +133,13 @@ export default function Profile() {
   return (
     <main className="pf">
       <audio ref={audio} src="/bg.mp3" loop preload="auto" />
-      <button type="button" className="pf-snd" onClick={() => setMuted(m => !m)} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={!muted}>
-        {muted ? <FiVolumeX aria-hidden="true" /> : <FiVolume2 aria-hidden="true" />}
-      </button>
+      <canvas ref={canvas} className="pf-viz" aria-hidden="true" />
+      <div className="pf-snd">
+        <button type="button" onClick={() => setMuted(m => !m)} aria-label={muted ? 'Play music' : 'Pause music'} aria-pressed={!muted}>
+          {muted ? <Pause /> : <Play />}
+        </button>
+        <span className="pf-track" title={TRACK}>{TRACK}</span>
+      </div>
       <button type="button" className="pf-lang" onClick={() => setLang(l => (l === 'en' ? 'es' : 'en'))} aria-label={ui.langLabel} title={ui.langLabel}>{ui.lang}</button>
 
       <header className="pf-head">
