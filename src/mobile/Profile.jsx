@@ -64,7 +64,7 @@ export default function Profile() {
         <li>
           <a className="pf-row" href="https://t.me/utmpx" target="_blank" rel="noreferrer">
             <SiTelegram aria-hidden="true" />
-            <span className="pf-txt"><small>Telegram</small><b>@utmpx</b></span>
+            <span className="pf-txt"><small>Telegram</small><b>t.me/utmpx</b></span>
             <span className="pf-go" aria-hidden="true">↗</span>
           </a>
         </li>
