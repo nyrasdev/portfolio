@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SiRoblox, SiDiscord, SiTelegram } from 'react-icons/si';
+import { SiRoblox, SiDiscord, SiTelegram, SiInstagram } from 'react-icons/si';
 import { T, LOG } from '../content';
 
 const UI = {
@@ -65,6 +65,13 @@ export default function Profile() {
           <a className="pf-row" href="https://t.me/utmpx" target="_blank" rel="noreferrer">
             <SiTelegram aria-hidden="true" />
             <span className="pf-txt"><small>Telegram</small><b>@utmpx</b></span>
+            <span className="pf-go" aria-hidden="true">↗</span>
+          </a>
+        </li>
+        <li>
+          <a className="pf-row" href="https://instagram.com/utmpx" target="_blank" rel="noreferrer">
+            <SiInstagram aria-hidden="true" />
+            <span className="pf-txt"><small>Instagram</small><b>@utmpx</b></span>
             <span className="pf-go" aria-hidden="true">↗</span>
           </a>
         </li>
