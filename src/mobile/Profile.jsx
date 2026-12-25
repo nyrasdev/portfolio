@@ -43,7 +43,7 @@ export default function Profile() {
       <header className="pf-head">
         <img className="pf-pfp" src="/pfp.webp" alt={ui.pfp} width="512" height="512" />
         <h1>fer</h1>
-        <p>{t.role}</p>
+        <p>utmpx</p>
       </header>
 
       <ul className="pf-links">
