@@ -48,31 +48,28 @@ export default function Profile() {
 
       <ul className="pf-links">
         <li>
-          <a className="pf-row" href="https://www.roblox.com/user.aspx?username=Darkheart9831" target="_blank" rel="noreferrer">
+          <a className="pf-row" aria-label="Roblox" href="https://www.roblox.com/user.aspx?username=Darkheart9831" target="_blank" rel="noreferrer">
             <SiRoblox aria-hidden="true" />
-            <span className="pf-txt"><small>Roblox</small><b>utmpx</b><em>@Darkheart9831</em></span>
-            <span className="pf-go" aria-hidden="true">↗</span>
+            <span className="pf-txt"><b>utmpx</b><em>@Darkheart9831</em></span>
           </a>
         </li>
         <li>
-          <button type="button" className="pf-row" onClick={copyDiscord}>
+          <button type="button" className="pf-row" aria-label="Discord" onClick={copyDiscord}>
             <SiDiscord aria-hidden="true" />
-            <span className="pf-txt"><small>Discord</small><b>utmpx</b></span>
-            <span className="pf-go pf-copy" aria-live="polite">{copied ? ui.copied : ui.copy}</span>
+            <span className="pf-txt"><b>utmpx</b></span>
+            <span className="pf-go pf-copy" aria-live="polite">{copied ? ui.copied : ""}</span>
           </button>
         </li>
         <li>
-          <a className="pf-row" href="https://t.me/utmpx" target="_blank" rel="noreferrer">
+          <a className="pf-row" aria-label="Telegram" href="https://t.me/utmpx" target="_blank" rel="noreferrer">
             <SiTelegram aria-hidden="true" />
-            <span className="pf-txt"><small>Telegram</small><b>t.me/utmpx</b></span>
-            <span className="pf-go" aria-hidden="true">↗</span>
+            <span className="pf-txt"><b>t.me/utmpx</b></span>
           </a>
         </li>
         <li>
-          <a className="pf-row" href="https://instagram.com/utmpx" target="_blank" rel="noreferrer">
+          <a className="pf-row" aria-label="Instagram" href="https://instagram.com/utmpx" target="_blank" rel="noreferrer">
             <SiInstagram aria-hidden="true" />
-            <span className="pf-txt"><small>Instagram</small><b>@utmpx</b></span>
-            <span className="pf-go" aria-hidden="true">↗</span>
+            <span className="pf-txt"><b>@utmpx</b></span>
           </a>
         </li>
       </ul>
