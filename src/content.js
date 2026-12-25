@@ -85,3 +85,8 @@ export const T = {
     dm: 'o escríbeme por', onIg: 'en Instagram.', contact: 'Contacto', lang: 'EN', langLabel: 'View in English',
   },
 };
+
+export const LOG = [
+  { event: 'WRO Regional #2', result: '89.17 / 200' },
+  { event: 'WRO Regional #1', result: '104.17 / 200' },
+];

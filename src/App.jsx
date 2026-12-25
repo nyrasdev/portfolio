@@ -9,7 +9,7 @@ import LogoLoop from './components/LogoLoop';
 import Laptop from './components/Laptop';
 import DemoVideo from './components/DemoVideo';
 import AllList from './components/AllList';
-import { ME, LINKS, ALL, T } from './content';
+import { ME, LINKS, ALL, T, LOG } from './content';
 import { useEffect, useState } from 'react';
 import Lenis from 'lenis';
 import 'lenis/dist/lenis.css';
@@ -26,11 +26,6 @@ const TOOLS = [
   'assembly', 'lfs', 'gcc', 'binutils', 'glibc', 'gnu-make', 'grub', 'cmake', 'slackware', 'gentoo', 'shell', 'c-sharp',
 ].map(slug => ({ image: `/stack/${slug}.svg`, title: slug.replace(/-/g, ' ') }));
 
-
-const LOG = [
-  { event: 'WRO Regional #2', result: '89.17 / 200' },
-  { event: 'WRO Regional #1', result: '104.17 / 200' },
-];
 
 const TECH = [
   [SiPython, 'Python', 'https://www.python.org'], [SiJavascript, 'JavaScript', 'https://developer.mozilla.org/docs/Web/JavaScript'],

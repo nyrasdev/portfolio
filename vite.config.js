@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
-// Two pages: the main portfolio (/) and the graph view (/graph/).
+// Three pages: the main portfolio (/), the graph view (/graph/) and the simple phone page (/m/).
 export default defineConfig({
   plugins: [react()],
   build: {
@@ -10,6 +10,7 @@ export default defineConfig({
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         graph: fileURLToPath(new URL('./graph/index.html', import.meta.url)),
+        phone: fileURLToPath(new URL('./m/index.html', import.meta.url)),
       },
     },
   },
