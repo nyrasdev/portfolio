@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { FiVolume2, FiVolumeX } from 'react-icons/fi';
 import { SiRoblox, SiDiscord, SiTelegram, SiInstagram } from 'react-icons/si';
 import { T, LOG } from '../content';
 
@@ -14,6 +15,10 @@ export default function Profile() {
   });
   const [copied, setCopied] = useState(false);
   const dlg = useRef(null);
+  const audio = useRef(null);
+  const [muted, setMuted] = useState(() => { try { return localStorage.getItem('bg') === 'off'; } catch { return false; } });
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const timer = useRef(0);
   const t = T[lang]; const ui = UI[lang];
 
@@ -25,6 +30,23 @@ export default function Profile() {
     return () => d.removeEventListener('click', onClick);
   }, []);
   useEffect(() => () => clearTimeout(timer.current), []);
+
+  // browsers block sound until a gesture: try now, then start on the first tap/key
+  useEffect(() => {
+    const a = audio.current; if (!a) return;
+    a.volume = 0.6;
+    const start = () => { if (!mutedRef.current) a.play().then(off).catch(() => {}); };
+    const evs = ['pointerdown', 'keydown', 'touchend'];
+    const off = () => evs.forEach(e => window.removeEventListener(e, start));
+    evs.forEach(e => window.addEventListener(e, start));
+    start();
+    return off;
+  }, []);
+  useEffect(() => {
+    const a = audio.current; if (!a) return;
+    if (muted) a.pause(); else a.play().catch(() => {});
+    try { localStorage.setItem('bg', muted ? 'off' : 'on'); } catch {}
+  }, [muted]);
 
   const copyDiscord = async () => {
     try { await navigator.clipboard.writeText('utmpx'); } catch {}
@@ -38,6 +60,10 @@ export default function Profile() {
 
   return (
     <main className="pf">
+      <audio ref={audio} src="/bg.mp3" loop preload="auto" />
+      <button type="button" className="pf-snd" onClick={() => setMuted(m => !m)} aria-label={muted ? 'Unmute' : 'Mute'} aria-pressed={!muted}>
+        {muted ? <FiVolumeX aria-hidden="true" /> : <FiVolume2 aria-hidden="true" />}
+      </button>
       <button type="button" className="pf-lang" onClick={() => setLang(l => (l === 'en' ? 'es' : 'en'))} aria-label={ui.langLabel} title={ui.langLabel}>{ui.lang}</button>
 
       <header className="pf-head">
