@@ -13,10 +13,7 @@ const UI = {
 };
 
 export default function Profile() {
-  const [lang, setLang] = useState(() => {
-    try { const v = localStorage.getItem('lang'); if (v === 'es' || v === 'en') return v; } catch {}
-    return 'en';
-  });
+  const [lang, setLang] = useState('en'); // always opens in English; the toggle only lasts for the visit
   const [copied, setCopied] = useState(false);
   const dlg = useRef(null);
   const audio = useRef(null);
@@ -45,7 +42,7 @@ export default function Profile() {
   const timer = useRef(0);
   const t = T[lang]; const ui = UI[lang];
 
-  useEffect(() => { document.documentElement.lang = lang; try { localStorage.setItem('lang', lang); } catch {} }, [lang]);
+  useEffect(() => { document.documentElement.lang = lang; }, [lang]);
   useEffect(() => {
     const d = dlg.current; if (!d) return;
     const onClick = e => { if (e.target === d) d.close(); };
@@ -81,7 +78,7 @@ export default function Profile() {
       try {
         const AC = window.AudioContext || window.webkitAudioContext;
         const c = new AC(); const src = c.createMediaElementSource(a);
-        analyser = c.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.78;
+        analyser = c.createAnalyser(); analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.82;
         src.connect(analyser); analyser.connect(c.destination);
         data = new Uint8Array(analyser.frequencyBinCount); ac.current = c;
       } catch {}
@@ -109,15 +106,23 @@ export default function Profile() {
     };
     layout(); window.addEventListener('resize', layout);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    // matrix-style spectrum: each column is a stack of glyphs rising from the bottom to its band's level
+    // matrix-style spectrum: columns of glyphs rise from the bottom to their band's level.
+    // Heights are float (the head glides between rows), smoothing is time-based, and each frame
+    // only partly erases the last one, which leaves the motion-blur trail.
+    let last = 0;
     const draw = t => {
       raf = requestAnimationFrame(draw);
-      ctx.clearRect(0, 0, W, H);
+      const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.fillStyle = `rgba(0,0,0,${1 - Math.pow(0.0009, dt)})`; // ~ fades to 0.1% in 1s
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalCompositeOperation = 'source-over';
       ctx.font = `${cw}px "IBM Plex Mono", ui-monospace, monospace`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       if (analyser && playing.current) analyser.getByteFrequencyData(data);
       const usable = data ? Math.floor(data.length * 0.62) : 0;
       const live = !!(data && playing.current);
+      const atk = 1 - Math.pow(0.0005, dt), rel = 1 - Math.pow(0.12, dt);
       for (let i = 0; i < cols; i++) {
         let target = 0.025;
         if (live) {
@@ -125,20 +130,24 @@ export default function Profile() {
           let m = 0; for (let k = lo; k < hi; k++) m = Math.max(m, data[k]);
           target = Math.pow(m / 255, 1.35) * (0.85 + (i / cols) * 0.5);
         } else if (!reduce) {
-          target = 0.03 + 0.02 * (1 + Math.sin(t / 900 + i * 0.4));
+          target = 0.03 + 0.02 * (1 + Math.sin(t / 1100 + i * 0.4));
         }
         const prev = vals[i] || 0;
-        vals[i] = target > prev ? prev + (target - prev) * 0.55 : prev + (target - prev) * 0.1;
-        const n = Math.max(1, Math.round(vals[i] * rows * 0.8));
+        vals[i] = prev + (target - prev) * (target > prev ? atk : rel);
+        const lvl = Math.max(1.2, vals[i] * rows * 0.8);
+        const full = Math.floor(lvl), frac = lvl - full;
         const x = i * cw + cw / 2;
-        for (let r = 0; r < n; r++) {
-          if (Math.random() < (live ? 0.05 : 0.01)) grid[i][r] = rnd();
+        for (let r = 0; r < full; r++) {
+          if (Math.random() < (live ? 0.6 : 0.15) * dt) grid[i][r] = rnd();
           const y = H - r * ch - ch / 2;
-          const head = r === n - 1;
-          const a = head ? 0.95 : 0.5 * (1 - r / (rows * 0.85)) + 0.06;
-          ctx.fillStyle = head ? `rgba(255,255,255,${a})` : `rgba(210,210,210,${Math.max(0.05, a)})`;
+          const a = 0.34 * (1 - r / (rows * 0.85)) + 0.05;
+          ctx.fillStyle = `rgba(210,210,210,${Math.max(0.04, a)})`;
           ctx.fillText(grid[i][r], x, y);
         }
+        // head glyph sits at the exact (fractional) level so it glides instead of stepping
+        const hy = H - lvl * ch + ch / 2;
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillText(grid[i][Math.min(full, rows - 1)], x, hy);
       }
     };
     raf = requestAnimationFrame(draw);
