@@ -75,3 +75,14 @@ a { color: inherit; }
 .pf-snd button:active { border-color: var(--fg); }
 .pf-snd svg { width: 1.05rem; height: 1.05rem; }
 .pf-track { font-family: var(--mono); font-size: 0.72rem; color: var(--soft); text-shadow: 0 0 6px var(--bg), 0 0 2px var(--bg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+/* slide-down gate */
+.pf-gate { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5rem;
+  background: radial-gradient(ellipse at 50% 30%, #1a1a1a 0%, var(--bg) 65%); color: var(--fg); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none;
+  transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1); outline: none; }
+.pf-gate.is-drag { transition: none; cursor: grabbing; }
+.pf-gate.is-open { transform: translateY(100%); }
+.pf-gate-txt { font-family: var(--mono); font-size: 0.95rem; letter-spacing: 0.12em; color: var(--soft); }
+.pf-gate-arrow { width: 1.75rem; height: 1.75rem; color: var(--muted); animation: pf-bob 1.6s ease-in-out infinite; }
+@keyframes pf-bob { 0%, 100% { transform: translateY(0); opacity: 0.5; } 50% { transform: translateY(8px); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .pf-gate { transition: none; } .pf-gate-arrow { animation: none; } }

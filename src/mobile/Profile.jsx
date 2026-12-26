@@ -8,8 +8,8 @@ const Pause = () => (<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="
 const Play = () => (<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>);
 
 const UI = {
-  en: { ach: 'See achievements', achTitle: 'Achievements', close: 'Close', copy: 'Tap to copy', copied: 'Copied', regionals: 'Regionals', graph: 'graph', full: 'full site', lang: 'ES', langLabel: 'Ver en español', pfp: 'fer' },
-  es: { ach: 'Ver logros', achTitle: 'Logros', close: 'Cerrar', copy: 'Toca para copiar', copied: 'Copiado', regionals: 'Regionales', graph: 'grafo', full: 'sitio completo', lang: 'EN', langLabel: 'View in English', pfp: 'fer' },
+  en: { slide: 'slide down', ach: 'See achievements', achTitle: 'Achievements', close: 'Close', copy: 'Tap to copy', copied: 'Copied', regionals: 'Regionals', graph: 'graph', full: 'full site', lang: 'ES', langLabel: 'Ver en español', pfp: 'fer' },
+  es: { slide: 'desliza', ach: 'Ver logros', achTitle: 'Logros', close: 'Cerrar', copy: 'Toca para copiar', copied: 'Copiado', regionals: 'Regionales', graph: 'grafo', full: 'sitio completo', lang: 'EN', langLabel: 'View in English', pfp: 'fer' },
 };
 
 export default function Profile() {
@@ -23,6 +23,22 @@ export default function Profile() {
   const canvas = useRef(null);
   const ac = useRef(null);
   const playing = useRef(false);
+  const [open, setOpen] = useState(false);
+  const [gone, setGone] = useState(false);
+  const [dy, setDy] = useState(0);
+  const [drag, setDrag] = useState(false);
+  const y0 = useRef(null);
+  const moved = useRef(0);
+  const reveal = () => {
+    setDrag(false); setOpen(true);
+    const a = audio.current; if (a && !mutedRef.current) a.play().catch(() => {});
+  };
+  const onDown = e => { y0.current = e.clientY; moved.current = 0; setDrag(true); try { e.currentTarget.setPointerCapture(e.pointerId); } catch {} };
+  const onMove = e => { if (y0.current != null) { const d = e.clientY - y0.current; moved.current = Math.max(moved.current, Math.abs(d)); setDy(Math.max(0, d)); } };
+  const onUp = () => {
+    const d = dy; y0.current = null;
+    if (d > 70) reveal(); else { setDy(0); setDrag(false); }
+  };
   const [muted, setMuted] = useState(() => { try { return localStorage.getItem('bg') === 'off'; } catch { return false; } });
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
@@ -83,38 +99,50 @@ export default function Profile() {
     };
     resize(); window.addEventListener('resize', resize);
 
-    const vals = [];
+    const GLYPHS = 'ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜﾝ0123456789:.=*+-<>|';
+    const rnd = () => GLYPHS[(Math.random() * GLYPHS.length) | 0];
+    const vals = []; let grid = [], cols = 0, rows = 0, cw = 14, ch = 16;
+    const layout = () => {
+      cw = W < 600 ? 13 : 15; ch = cw + 3;
+      cols = Math.ceil(W / cw); rows = Math.ceil(H / ch);
+      grid = Array.from({ length: cols }, () => Array.from({ length: rows }, rnd));
+    };
+    layout(); window.addEventListener('resize', layout);
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // matrix-style spectrum: each column is a stack of glyphs rising from the bottom to its band's level
     const draw = t => {
       raf = requestAnimationFrame(draw);
-      const n = W < 600 ? 40 : 84;
-      const gap = W < 600 ? 3 : 4;
-      const bw = (W - gap * (n - 1)) / n;
-      const maxH = H * 0.8;
-      if (analyser && playing.current) analyser.getByteFrequencyData(data);
       ctx.clearRect(0, 0, W, H);
+      ctx.font = `${cw}px "IBM Plex Mono", ui-monospace, monospace`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      if (analyser && playing.current) analyser.getByteFrequencyData(data);
       const usable = data ? Math.floor(data.length * 0.62) : 0;
-      for (let i = 0; i < n; i++) {
-        let target = 0.02;
-        if (data && playing.current) {
-          // log-ish spread so bass gets room but highs still move
-          const lo = Math.floor(Math.pow(i / n, 1.7) * usable), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / n, 1.7) * usable));
+      const live = !!(data && playing.current);
+      for (let i = 0; i < cols; i++) {
+        let target = 0.025;
+        if (live) {
+          const lo = Math.floor(Math.pow(i / cols, 1.7) * usable), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / cols, 1.7) * usable));
           let m = 0; for (let k = lo; k < hi; k++) m = Math.max(m, data[k]);
-          target = Math.pow(m / 255, 1.35) * (0.85 + (i / n) * 0.5);
+          target = Math.pow(m / 255, 1.35) * (0.85 + (i / cols) * 0.5);
         } else if (!reduce) {
-          target = 0.02 + 0.012 * (1 + Math.sin(t / 900 + i * 0.5));
+          target = 0.03 + 0.02 * (1 + Math.sin(t / 900 + i * 0.4));
         }
         const prev = vals[i] || 0;
-        vals[i] = target > prev ? prev + (target - prev) * 0.55 : prev + (target - prev) * 0.12;
-        const h = Math.max(2, vals[i] * maxH);
-        const x = i * (bw + gap);
-        const g1 = ctx.createLinearGradient(0, H, 0, H - h);
-        g1.addColorStop(0, 'rgba(242,242,242,0.38)'); g1.addColorStop(1, 'rgba(242,242,242,0.04)');
-        ctx.fillStyle = g1; ctx.fillRect(x, H - h, bw, h);
+        vals[i] = target > prev ? prev + (target - prev) * 0.55 : prev + (target - prev) * 0.1;
+        const n = Math.max(1, Math.round(vals[i] * rows * 0.8));
+        const x = i * cw + cw / 2;
+        for (let r = 0; r < n; r++) {
+          if (Math.random() < (live ? 0.05 : 0.01)) grid[i][r] = rnd();
+          const y = H - r * ch - ch / 2;
+          const head = r === n - 1;
+          const a = head ? 0.95 : 0.5 * (1 - r / (rows * 0.85)) + 0.06;
+          ctx.fillStyle = head ? `rgba(255,255,255,${a})` : `rgba(210,210,210,${Math.max(0.05, a)})`;
+          ctx.fillText(grid[i][r], x, y);
+        }
       }
     };
     raf = requestAnimationFrame(draw);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); a.removeEventListener('play', onPlay); a.removeEventListener('pause', onPause); };
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', resize); window.removeEventListener('resize', layout); a.removeEventListener('play', onPlay); a.removeEventListener('pause', onPause); };
   }, []);
 
   const copyDiscord = async () => {
@@ -130,6 +158,21 @@ export default function Profile() {
   return (
     <main className="pf">
       <audio ref={audio} src="/bg.mp3" loop preload="auto" />
+      {!gone && (
+        <div
+          className={'pf-gate' + (open ? ' is-open' : '') + (drag ? ' is-drag' : '')}
+          style={open ? undefined : { transform: `translateY(${dy}px)` }}
+          role="button" tabIndex={0} aria-label={ui.slide}
+          onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+          onWheel={() => !open && reveal()}
+          onKeyDown={e => { if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reveal(); } }}
+          onClick={e => { if (e.detail > 0 && moved.current < 6 && !open) reveal(); }}
+          onTransitionEnd={() => { if (open) setGone(true); }}
+        >
+          <span className="pf-gate-txt">{ui.slide}</span>
+          <svg className="pf-gate-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+        </div>
+      )}
       <canvas ref={canvas} className="pf-viz" aria-hidden="true" />
       <div className="pf-snd">
         <button type="button" onClick={() => setMuted(m => !m)} aria-label={muted ? 'Play music' : 'Pause music'} aria-pressed={!muted}>
