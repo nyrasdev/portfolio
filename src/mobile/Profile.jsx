@@ -20,6 +20,7 @@ export default function Profile() {
   const canvas = useRef(null);
   const ac = useRef(null);
   const playing = useRef(false);
+  const startT = useRef(null);
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
   const [dy, setDy] = useState(0);
@@ -83,7 +84,7 @@ export default function Profile() {
         data = new Uint8Array(analyser.frequencyBinCount); ac.current = c;
       } catch {}
     };
-    const onPlay = () => { setup(); ac.current?.resume?.(); playing.current = true; };
+    const onPlay = () => { setup(); ac.current?.resume?.(); if (!playing.current) startT.current = performance.now(); playing.current = true; };
     const onPause = () => { playing.current = false; };
     a.addEventListener('play', onPlay); a.addEventListener('pause', onPause);
     if (!a.paused) onPlay();
@@ -109,7 +110,7 @@ export default function Profile() {
     // matrix-style spectrum: columns of glyphs rise from the bottom to their band's level.
     // Heights are float (the head glides between rows), smoothing is time-based, and each frame
     // only partly erases the last one, which leaves the motion-blur trail.
-    let last = 0;
+    let last = 0, ramp0 = -1e9;
     const draw = t => {
       raf = requestAnimationFrame(draw);
       const dt = Math.min(0.05, last ? (t - last) / 1000 : 0.016); last = t;
@@ -122,13 +123,15 @@ export default function Profile() {
       if (analyser && playing.current) analyser.getByteFrequencyData(data);
       const usable = data ? Math.floor(data.length * 0.62) : 0;
       const live = !!(data && playing.current);
+      if (startT.current != null) { vals.fill(0); ramp0 = t; startT.current = null; }
+      const ramp = Math.min(1, Math.max(0, (t - ramp0) / 2200)); const ease = ramp * ramp * (3 - 2 * ramp);
       const atk = 1 - Math.pow(0.0005, dt), rel = 1 - Math.pow(0.12, dt);
       for (let i = 0; i < cols; i++) {
         let target = 0.025;
         if (live) {
           const lo = Math.floor(Math.pow(i / cols, 1.7) * usable), hi = Math.max(lo + 1, Math.floor(Math.pow((i + 1) / cols, 1.7) * usable));
           let m = 0; for (let k = lo; k < hi; k++) m = Math.max(m, data[k]);
-          target = Math.pow(m / 255, 1.35) * (0.85 + (i / cols) * 0.5);
+          target = Math.pow(m / 255, 1.7) * (0.85 + (i / cols) * 0.5) * ease;
         } else if (!reduce) {
           target = 0.03 + 0.02 * (1 + Math.sin(t / 1100 + i * 0.4));
         }
